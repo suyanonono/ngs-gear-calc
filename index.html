@@ -249,10 +249,10 @@ var WEAPONS=[];
 // WEAPONSの配列番号は保存データの識別に使うため変更しない。
 // 新シリーズは先頭へ、アップグレードは元シリーズをまとめて先頭へ移す。
 var WEAPON_DISPLAY_GROUPS=[
+  ['【LG6】レアレンスⅢ','【LG5】レアレンスⅡ','【LG5】レアレンス'],
+  ['【LG6】レクシオⅡ','【LG4】レクシオ'],
+  ['【★15】リュウゲンセイ','【★15】ショウゲンセイ','【★15】コウゲンセイ'],
   ['【★15】リイズ','【★15】カイズ'],
-  ['【LG5】レアレンス'],
-  ['【★15】ショウゲンセイ','【★15】コウゲンセイ'],
-  ['【LG4】レクシオ'],
   ['【★14】アルバラディオ'],
   ['【★14】アルセ']
 ];
@@ -653,8 +653,12 @@ function normalizeOpName(n){
   else if(body.endsWith(' S'))body=body.slice(0,-2);
   return body;
 }
+// EXのグレード違いを同じ系統として扱う。保存済み能力名自体は変更しない。
+function normalizeExFamily(n){
+  return n&&n.startsWith('EX')?n.replace(/[ⅢA]$/,'').trim():null;
+}
 function getUsedInGear(gid,excludePid){
-  var used={names:[],baseKeys:[],exSeries:[],suffixBases:[]};
+  var used={names:[],baseKeys:[],exSeries:[],suffixBases:[],exFamilies:[]};
   function addName(n){
     if(!n||n==='（なし）')return;
     used.names.push(n);
@@ -665,12 +669,19 @@ function getUsedInGear(gid,excludePid){
     SUFFIX_GROUPS.forEach(function(sfx){if(base.endsWith(sfx)||base.endsWith('・'+sfx))used.suffixBases.push(base);});
   }
   for(var i=0;i<8;i++){var p=gid+'_af'+i;if(p!==excludePid)addName(getN(p));}
-  if(gid==='weapon'){for(var j=0;j<3;j++){var p2='weapon_ex'+j;if(p2!==excludePid)addName(getN(p2));}}
+  if(gid==='weapon'){for(var j=0;j<3;j++){
+    var p2='weapon_ex'+j;
+    if(p2===excludePid)continue;
+    var n=getN(p2),family=normalizeExFamily(n);
+    addName(n);
+    if(family)used.exFamilies.push(family);
+  }}
   return used;
 }
 function isDisabled(p,used,isEx){
   if(!p||p.cat||p.subcat||p.n==='（なし）')return false;
   if(used.names.indexOf(p.n)!==-1)return true;
+  if(isEx&&used.exFamilies.indexOf(normalizeExFamily(p.n))!==-1)return true;
   var key=normalizeOpName(p.n);
   if(key!==null&&used.baseKeys.indexOf(key)!==-1)return true;
   if(!isEx){if(p.n.startsWith('ユーゼ・')&&used.exSeries.indexOf('ユーゼ')!==-1)return true;if(p.n.startsWith('ユディ・')&&used.exSeries.indexOf('ユディ')!==-1)return true;}
@@ -714,10 +725,11 @@ function buildDD(pid,list){
 }
 function getN(pid){var b=document.getElementById(pid+'_btn');return b?b.textContent:'（なし）';}
 function selDD(pid,idx){
-  var list=pid.indexOf('_ex')!==-1?EX_PRESETS:PRESETS,p=list[idx];if(!p||p.cat||p.subcat)return;
+  var isEx=pid.indexOf('_ex')!==-1,gid=getGid(pid),list=isEx?EX_PRESETS:PRESETS,p=list[idx];
+  if(!p||p.cat||p.subcat||(isEx&&isDisabled(p,getUsedInGear(gid,pid),true)))return;
   document.getElementById(pid+'_btn').textContent=p.n;
   ALL_STATS.forEach(function(st){var el=document.getElementById(pid+'_'+st.k);if(el)el.value=p[st.k]||0;});
-  closeAll();hideTT();var gid=getGid(pid);
+  closeAll();hideTT();
   if(gid==='weapon'){chkLim();updExDupe();chkExSub();}
   updDupe(gid);calc();
 }
@@ -845,8 +857,8 @@ function updDupe(gid){
 }
 function updExDupe(){
   var names=[];for(var i=0;i<3;i++){var n=getN('weapon_ex'+i);if(n&&n!=='（なし）')names.push(n);}
-  var bases=names.map(function(n){return n?n.replace(/[ⅢA]$/,'').trim():null;}).filter(Boolean),dups=uniq(bases.filter(function(b,i){return bases.indexOf(b)!==i;}));
-  var el=document.getElementById('ex_dupe_warn');if(el){if(dups.length){el.style.display='block';el.textContent='同名のEX能力が重複しています：'+dups.join('、');}else el.style.display='none';}
+  var bases=names.map(normalizeExFamily).filter(Boolean),dups=uniq(bases.filter(function(b,i){return bases.indexOf(b)!==i;}));
+  var el=document.getElementById('ex_dupe_warn');if(el){if(dups.length){el.style.display='block';el.textContent='同系統のEX能力が重複しています：'+dups.join('、');}else el.style.display='none';}
 }
 function cntAct(pre,cnt){var n=0;for(var i=0;i<cnt;i++){var nm=getN(pre+i);if(nm&&nm!=='（なし）')n++;}return n;}
 function chkLim(){
