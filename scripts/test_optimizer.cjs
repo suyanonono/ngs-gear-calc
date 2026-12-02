@@ -89,7 +89,10 @@ for(const owned of [[],[sNames[0]],[sNames[2],sNames[3]],sNames]){
  check(f,true,[]);assert.ok(f.ctx.inspect.sel.flat().every(p=>!p.n.endsWith(' S')));
 }
 assert.ok(result.score>6.125377264092466+1e-8,'Improves the recorded pre-pair fixture');
-assert.deepEqual(new Set(result.sel.flat().filter(p=>p.n.endsWith(' S')).map(p=>p.n)),new Set(sNames.filter(n=>!n.startsWith('ロイス'))));
+// 所持Sは使用候補であり必須ではない。更新後は同系統のエミスギガスも探索に入る。
+const resultNames=new Set(result.sel.flat().map(p=>p.n));
+assert.ok([...resultNames].some(n=>/^エミスギガス・マエスティ(?: LC| MN)?$/.test(n)));
+assert.ok([...resultNames].filter(n=>n.endsWith(' S')).every(n=>sNames.includes(n)));
 
 // 選択ダイアログの保存・キャンセル・破損保存・初期未選択をDOM代替で検証。
 const ui=fixture(7),saved={},nodes=[];let isOpen=false;
