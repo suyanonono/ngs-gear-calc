@@ -1,6 +1,6 @@
 html,body{padding:0;background:#090f20}
 html{background-image:radial-gradient(#2a3055 1px,transparent 1px);background-size:16px 16px}
-body{margin:auto;max-width:1200px;background:transparent;padding:20px 18px 110px}
+body{margin:0;background:transparent;padding:20px 18px 110px}
 .app-header{position:relative;isolation:isolate;padding:0;gap:0;border:2px solid #464e84;box-shadow:0 4px #060819;display:block;margin-bottom:16px;background:#141c35}
 canvas{image-rendering:pixelated;display:block}
 html,.dd-list,.tbl-scroll{color-scheme:dark;scrollbar-color:#526283 #0a1020}
