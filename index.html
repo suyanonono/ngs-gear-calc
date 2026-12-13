@@ -141,7 +141,7 @@ html,body{overflow-x:hidden;max-width:100%;background:#0f1117;color:#e2e8f0;font
 </style>
 <link rel="stylesheet" href="amulet.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
-<link rel="stylesheet" href="pixel.css?v=f0c800b">
+<link rel="stylesheet" href="pixel.css?v=unit1">
 </head>
 <body>
 <button id="back_top" onclick="window.scrollTo({top:0,behavior:'smooth'})" style="display:none;position:fixed;bottom:20px;right:20px;z-index:9998;padding:8px 12px;border-radius:10px;border:1px solid #334155;background:#1e2535;color:#94a3b8;font-size:12px;cursor:pointer;box-shadow:0 2px 12px #00000066">▲ トップへ</button>
@@ -235,7 +235,7 @@ html,body{overflow-x:hidden;max-width:100%;background:#0f1117;color:#e2e8f0;font
 <div id="panels"></div>
 <div id="result"></div>
 
-<script src="pixel.js"></script>
+<script src="pixel.js?v=unit2"></script>
 <script src="amulet.js"></script>
 <script>
 var togSlState=false,togGearState=0,togSubSlState=false,togExCond=false,togRingCond=false,togLatentCond=false;
@@ -846,7 +846,9 @@ function buildPanel(g){
         <ul class="weapon-effects"></ul>
       </div>
     </div></div>`+fixaSel
-    :'<div class="sel-wrap armor-sel"><label>ユニット選択</label><select onchange="onAmr(this,\''+g.id+'\')">'+ARMORS.map(function(a,i){return'<option value="'+i+'">'+a.n+'</option>';}).join('')+'</select></div>';
+    :`<div class="sel-wrap armor-sel"><label for="${g.id}_choice">ユニット選択</label>
+      <select id="${g.id}_choice" onchange="onAmr(this,'${g.id}')">${ARMORS.map((a,i)=>`<option value="${i}">${a.n}</option>`).join('')}</select>
+      <div id="${g.id}_info" class="armor-info" aria-live="polite" aria-atomic="true" hidden></div></div>`;
   var copyBtns=g.isWeapon||g.isRing?'':GEAR.filter(function(og){return og.id!==g.id&&!og.isWeapon&&!og.isRing;}).map(function(og){
     return'<button onclick="copyAff(\''+g.id+'\',\''+og.id+'\')" style="padding:3px 8px;border-radius:6px;border:1px solid #1e2535;background:#0f1117;color:#64748b;font-size:11px;cursor:pointer">'+og.label+'</button>';
   }).join('');
@@ -928,7 +930,12 @@ function onWpn(sel){
   var lbl=document.getElementById('weapon_fl_label');if(lbl)lbl.textContent=w.fl?w.fl+'% 〜 100%':'—';
   calc();
 }
-function onAmr(sel,gid){var a=ARMORS[parseInt(sel.value)];ARMOR_BASE.forEach(function(st){var el=document.getElementById(gid+'_'+st.k);if(el)el.value=a[st.k]||0;});calc();}
+function onAmr(sel,gid){
+  const a=ARMORS[Number(sel.value)]||ARMORS[0];
+  displayArmorInfo(gid,a);
+  ARMOR_BASE.forEach(function(st){var el=document.getElementById(gid+'_'+st.k);if(el)el.value=a[st.k]||0;});
+  calc();
+}
 function copyAff(from,to){
   for(var i=0;i<8;i++){
     var fp=from+'_af'+i,tp=to+'_af'+i,fb=document.getElementById(fp+'_btn'),tb=document.getElementById(tp+'_btn');
@@ -1394,6 +1401,7 @@ function resetState(){
   var flEl=document.getElementById('weapon_fl');if(flEl)flEl.value=0;
   var lbl=document.getElementById('weapon_fl_label');if(lbl)lbl.textContent='—';
   displayWeaponInfo(null);
+  ['armor1','armor2','armor3'].forEach(id=>displayArmorInfo(id,null));
   togSlState=false;togGearState=0;togSubSlState=false;
   GEAR_SORTS={};
   GEAR.filter(function(g){return !g.isRing;}).forEach(function(g){updDupe(g.id);if(g.isWeapon){chkLim();updExDupe();chkExSub();}});

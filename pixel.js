@@ -36,12 +36,43 @@ function weaponSprite(name){
  })[name]||[base,light,shade];
  return pixels(rows,3,{a,b,w:'#fff',g:'#ffda82'});
 }
+function displayArmorInfo(id,a){
+ const box=document.getElementById(id+'_info');
+ setGearInfo(box,!!a?.def,()=>{
+   const [,rank,name]=a.n.match(/^【(.+?)】(.+)$/)||['','',a.n];
+   const sprite=pixels('..aa......aa/.awwa.aa.awwa/awaaawwwwaaaab/aba.awaaaw.ab/bb..baawaa..b/....bawgwab/....baawaab/.....baaaab/......baab/.......b',3,
+     {a:'#65d6ff',b:'#426ca9',w:'#e0f9ff',g:name.includes('リゼ')?'#ff85a6':'#ffc66b'});
+   const pct=v=>v?v+'%':'—';
+   const bonus=v=>v>0?'+'+v:v||'—';
+   const statuses=['バーン','フリーズ','ショック','ミラージュ','パニック','ポイズン','物理'];
+   const colors=['#ff735f','#67bcff','#ffdd65','#68de9d','#ffbb8a','#ca8aff','#ff6894'];
+   box.innerHTML=`<div class="weapon-sheet">
+     <div class="weapon-line">
+       <span class="weapon-sprite"></span>
+       <div class="weapon-identity"><strong></strong><span class="weapon-rank"></span> 装備条件 Lv.${a.reqLv}</div>
+       <div class="weapon-stat">防御力（＋100）<b>${a.def + 100}</b></div>
+     </div>
+     <div class="armor-values">
+       <div class="armor-row">武器上昇
+       ${['s','r','t'].map((key,i)=>`<span style="color:${sColors[key]}">${['打撃','射撃','法撃'][i]} <b>${pct(a[key])}</b></span>`).join('')}</div>
+       <div class="armor-row"><span>HP <b style="color:${sColors.hp}">${bonus(a.hp)}</b></span>
+       <span>PP <b style="color:${a.pp<0?'#ff92a1':sColors.pp}">${bonus(a.pp)}</b></span>
+       <span>ダメージ耐性 <b>${pct(a.dr)}</b></span></div>
+     </div>
+     <div class="armor-resist">状態異常耐性<div>${statuses.map((key,i)=>`<span style="--dot:${colors[i]}">${key} <b>${pct(a.resist?.[key])}</b></span>`).join('')}</div></div>
+   </div>`;
+   box.querySelector('.weapon-sprite').append(sprite);
+   box.querySelector('.weapon-identity strong').textContent=name;
+   box.querySelector('.weapon-rank').textContent=rank;
+ });
+}
 function displayWeaponInfo(w){
  const box=document.getElementById('weapon_info');
- const start=box.offsetHeight;
- box.getAnimations().forEach(animation=>animation.cancel());
- const show=!!w?.atk;
- if(show){
+ setGearInfo(box,!!w?.atk,()=>{
+   renderWeaponInfo(box,w);
+ });
+}
+function renderWeaponInfo(box,w){
    const [,rank,name]=w.n.match(/^【(.+?)】(.+)$/)||['','',w.n];
    const effects=w.latentEff.split(/[／/]/).map(s=>s.trim()).filter(Boolean);
    box.querySelector('.weapon-sprite').replaceChildren(weaponSprite(name));
@@ -55,6 +86,12 @@ function displayWeaponInfo(w){
      li.textContent=line;
      return li;
    }));
+}
+function setGearInfo(box,show,render){
+ const start=box.offsetHeight;
+ box.getAnimations().forEach(animation=>{animation.onfinish=null;animation.cancel()});
+ if(show){
+   render();
    box.hidden=false;
  }
  if(document.body.classList.contains('still')||!box.offsetWidth){box.hidden=!show;return}
