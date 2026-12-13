@@ -58,7 +58,18 @@ const tied=check(fullTie,false);
 assert.ok(tied.sel.flat().filter(p=>/^ユーゼ・|^ユディ・/.test(p.n)).every(p=>p.n.endsWith('バルフト')));
 const allAlm=result.sel.map(list=>list.map(p=>/^ユーゼ・/.test(p.n)?presets.find(x=>x.n==='ユーゼ・アルムバルフト'):/^ユディ・/.test(p.n)?presets.find(x=>x.n==='ユディ・アルムバルフト'):p));
 assert.ok(result.evalSel(allAlm)<=result.score+1e-10);
-assert.equal(result.sel.flat().filter(p=>/^ユーゼ・|^ユディ・/.test(p.n)).filter(p=>!p.n.endsWith('バルフト')).length,0);
+// 新ソール追加前の候補では2種盛り不要。追加後は種類数による期待値差も検証する。
+const soul='エミスグラディエ・ソール';
+const beforeSoul=fixture(7);
+beforeSoul.ctx.PRESETS=presets.filter(p=>p.n!==soul);
+const oldResult=check(beforeSoul,true);
+const dualSeries=p=>/^(ユーゼ|ユディ)・/.test(p.n)&&!p.n.endsWith('バルフト');
+assert.equal(oldResult.sel.flat().filter(dualSeries).length,0);
+assert.ok(result.score>=oldResult.score-1e-10);
+for(const build of [normal.ctx.inspect,result]){
+ assert.ok(build.sel.every(list=>list.some(p=>p.n===soul)));
+}
+if(result.sel.flat().some(dualSeries))assert.ok(result.score>result.evalSel(allAlm)+1e-10);
 console.log('PASS: full-attribute tie preference; paired changes remove unnecessary dual-attribute affixes.');
 
 for(const attr of ['s','r','t','sr','st','avg']){

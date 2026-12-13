@@ -140,6 +140,8 @@ html,body{overflow-x:hidden;max-width:100%;background:#0f1117;color:#e2e8f0;font
 .owned-s-dialog button:disabled{opacity:.5;cursor:wait}
 </style>
 <link rel="stylesheet" href="amulet.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<link rel="stylesheet" href="pixel.css">
 </head>
 <body>
 <button id="back_top" onclick="window.scrollTo({top:0,behavior:'smooth'})" style="display:none;position:fixed;bottom:20px;right:20px;z-index:9998;padding:8px 12px;border-radius:10px;border:1px solid #334155;background:#1e2535;color:#94a3b8;font-size:12px;cursor:pointer;box-shadow:0 2px 12px #00000066">▲ トップへ</button>
@@ -184,12 +186,12 @@ html,body{overflow-x:hidden;max-width:100%;background:#0f1117;color:#e2e8f0;font
   <div class="dd-modal">
     <div class="dd-modal-header">
       <span class="dd-modal-title" id="dd_modal_title">能力を選択</span>
-      <button class="dd-modal-close" onclick="closeModal()">✕</button>
+      <button type="button" class="dd-modal-close" aria-label="閉じる" onclick="closeModal()">✕</button>
     </div>
-    <div class="dd-search" style="padding:8px 10px;border-bottom:1px solid #334155">
-      <input id="dd_modal_srch" placeholder="検索..." oninput="filtModalDD()" autocomplete="off" style="width:100%;background:#0f1117;border:1px solid #334155;border-radius:6px;color:#e2e8f0;font-size:14px;padding:6px 8px;outline:none">
+    <div class="dd-search">
+      <input id="dd_modal_srch" placeholder="能力名で検索" aria-label="能力名で検索" oninput="filtModalDD()" autocomplete="off">
     </div>
-    <div id="dd_modal_sort" class="dd-sort" style="padding:6px 10px;border-bottom:1px solid #334155;flex-wrap:wrap"></div>
+    <div id="dd_modal_sort" class="dd-sort"></div>
     <div class="sort-status" id="dd_modal_sort_status"></div>
     <div id="dd_modal_list" class="dd-list" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch"></div>
   </div>
@@ -205,9 +207,12 @@ html,body{overflow-x:hidden;max-width:100%;background:#0f1117;color:#e2e8f0;font
   </div>
   <div class="hdr-right">
     <div class="hdr-btns">
-      <button id="slot_btn_0" class="slot-btn active" onclick="selectSlot(0)">1</button>
-      <button id="slot_btn_1" class="slot-btn" onclick="selectSlot(1)">2</button>
-      <button id="slot_btn_2" class="slot-btn" onclick="selectSlot(2)">3</button>
+      <div class="slot-group" role="group" aria-label="保存スロットの切り替え">
+        <span>保存スロット</span>
+        <button id="slot_btn_0" class="slot-btn active" aria-label="スロット1に切り替え" onclick="selectSlot(0)">1</button>
+        <button id="slot_btn_1" class="slot-btn" aria-label="スロット2に切り替え" onclick="selectSlot(1)">2</button>
+        <button id="slot_btn_2" class="slot-btn" aria-label="スロット3に切り替え" onclick="selectSlot(2)">3</button>
+      </div>
       <button class="hdr-btn" onclick="doSave()">保存</button>
       <button class="hdr-btn" onclick="doLoad()">読込</button>
       <div style="position:relative;display:inline-block">
@@ -230,6 +235,7 @@ html,body{overflow-x:hidden;max-width:100%;background:#0f1117;color:#e2e8f0;font
 <div id="panels"></div>
 <div id="result"></div>
 
+<script src="pixel.js"></script>
 <script src="amulet.js"></script>
 <script>
 var togSlState=false,togGearState=0,togSubSlState=false,togExCond=false,togRingCond=false,togLatentCond=false;
@@ -324,66 +330,52 @@ var SUFFIX_GROUPS=['ドミナ'];
 // ==================== ツールチップ ====================
 var _ttEl,_ttName,_ttStats,_ttBody;
 function initTT(){_ttEl=document.getElementById('ex_tooltip');_ttName=document.getElementById('tt_name');_ttStats=document.getElementById('tt_stats');_ttBody=document.getElementById('tt_body');}
-var TT_W_SINGLE=280,TT_W_COMPARE=500,TT_METER_CELLS=10;
-function buildMeter(v,max,color){
-  var filled=Math.round((Math.min(Math.max(v,0),max)/max)*TT_METER_CELLS),html='';
-  for(var i=0;i<TT_METER_CELLS;i++){var on=i<filled;html+='<span style="display:inline-block;width:10px;height:10px;border-radius:1px;flex-shrink:0;background:'+(on?color:color+'33')+';border:1px solid '+(on?color:color+'22')+'"></span>';}
-  return html;
+const tooltipColors={s:'#ff955d',r:'#5ccfff',t:'#ffe168',hp:'#55edb6',pp:'#58e5fa',fl:'#ffb656',dr:'#80daee',td:'#bf9bff'};
+function statValue(sd,v){
+  return (v>0?'+':'')+v+(['hp','pp','td'].includes(sd.k)?'':'%');
 }
-function statCard(sd,v,highlight){
-  var unit=(sd.k==='hp'||sd.k==='pp'||sd.k==='td')?'':'%',prefix=v>0?'+':'';
-  return '<div style="display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:5px;background:'+sd.bg+';border:1px solid '+sd.color+(highlight?'55':'22')+';opacity:'+(highlight?1:0.65)+';margin-bottom:4px">'
-    +'<span style="flex-shrink:0;width:46px;font-size:10px;font-weight:700;color:'+sd.color+'">'+sd.label+'</span>'
-    +'<span style="display:flex;gap:1px;flex:1;min-width:0">'+(v>0?buildMeter(v,sd.max,sd.color):'')+'</span>'
-    +'<span style="flex-shrink:0;width:40px;font-size:11px;font-weight:700;color:'+(v<0?'#f87171':sd.color)+';text-align:right">'+prefix+v+unit+'</span></div>';
+function statCell(sd,v){
+  const filled=Math.round(Math.min(Math.abs(v)/sd.max,1)*10);
+  return '<span class="stat-cell'+(v<0?' negative':'')+'"><span class="gauge" aria-hidden="true">'+
+    Array.from({length:10},(_,i)=>i<filled?'<i class="lit"></i>':'<i></i>').join('')+
+    '</span><b>'+statValue(sd,v)+'</b></span>';
+}
+function tooltipCondition(item){
+  return (item.cond||'').split('／').map(s=>amuletEscape(s.trim())).filter(Boolean).join('<br>')||'—';
 }
 function showTT(e,preset,isEx,pid){
   if(!_ttEl)initTT();
   if(!preset||preset.n==='（なし）'||preset.cat||preset.subcat)return;
-  var nameColor=isEx?'#e05080':'#a78bfa';
-  _ttEl.style.borderColor=isEx?'#e0508066':'#7c3aed66';
-  _ttEl.style.background=isEx?'#1a0f1f':'#110f1a';
   var curName=pid?getN(pid):'';
   var list=isEx?EX_PRESETS:PRESETS;
   var curPreset=(curName&&curName!=='（なし）')?list.find(function(x){return x.n===curName;}):null;
   var hasCompare=!!(curPreset&&!curPreset.cat&&!curPreset.subcat&&curPreset.n!==preset.n);
-  if(hasCompare){
-    _ttEl.style.width=TT_W_COMPARE+'px';_ttName.textContent='';
-    var allKeys=STAT_DEFS.filter(function(sd){return(preset[sd.k]&&preset[sd.k]!==0)||(curPreset[sd.k]&&curPreset[sd.k]!==0);});
-    var colW=Math.floor((TT_W_COMPARE-28-44)/2)+'px';
-    var rows='<div style="display:grid;grid-template-columns:'+colW+' 44px '+colW+';gap:4px;margin-bottom:6px">'
-      +'<div style="text-align:center;font-size:11px;font-weight:600;color:#64748b;background:#1e2535;border-radius:4px;padding:3px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">現在：'+curPreset.n+'</div><div></div>'
-      +'<div style="text-align:center;font-size:11px;font-weight:600;color:'+nameColor+';background:'+nameColor+'22;border-radius:4px;padding:3px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">候補：'+preset.n+'</div></div>';
-    allKeys.forEach(function(sd){
-      var vN=preset[sd.k]||0,vC=curPreset[sd.k]||0;
-      var unit=(sd.k==='hp'||sd.k==='pp'||sd.k==='td')?'':'%';
-      var diff=Math.round((vN-vC)*100)/100,dc=diff>0?'#4ade80':diff<0?'#f87171':'#64748b',ds=(diff>0?'+':'')+diff+unit;
-      rows+='<div style="display:grid;grid-template-columns:'+colW+' 44px '+colW+';gap:4px;align-items:center;margin-bottom:4px">'+statCard(sd,vC,false)+'<div style="text-align:center;font-size:12px;font-weight:700;color:'+dc+'">'+ds+'</div>'+statCard(sd,vN,true)+'</div>';
-    });
-    _ttStats.innerHTML=rows;_ttStats.style.display='block';
-    if(isEx&&(curPreset.cond||preset.cond)){
-      _ttStats.innerHTML+='<div style="display:grid;grid-template-columns:'+colW+' 44px '+colW+';gap:4px;margin-top:6px;border-top:1px solid #ffffff18;padding-top:6px">'
-        +'<div style="font-size:11px;color:#e2e8f0;line-height:1.6">'+(curPreset.cond?curPreset.cond.split('／').map(function(s){return s.trim();}).filter(Boolean).join('<br>'):'—')+'</div><div></div>'
-        +'<div style="font-size:11px;color:#e2e8f0;line-height:1.6">'+(preset.cond?preset.cond.split('／').map(function(s){return s.trim();}).filter(Boolean).join('<br>'):'—')+'</div></div>';
-    }
-    _ttBody.style.display='none';
-  } else {
-    _ttEl.style.width=TT_W_SINGLE+'px';_ttName.style.color=nameColor;_ttName.textContent=preset.n;
-    var sh='';
-    STAT_DEFS.forEach(function(sd){var v=preset[sd.k];if(v===undefined||v===null||v===0)return;sh+=statCard(sd,v,true);});
-    _ttStats.innerHTML=sh;_ttStats.style.display=sh?'block':'none';
-    var cond=preset.cond||'';
-    if(cond){_ttBody.innerHTML=cond.split('／').map(function(s){return s.trim();}).filter(Boolean).join('<br>');_ttBody.className=sh?'tt-body':'tt-body no-border';_ttBody.style.display='block';}
-    else _ttBody.style.display='none';
+  _ttEl.classList.toggle('compare',hasCompare);
+  _ttEl.classList.toggle('ex',isEx);
+  _ttName.innerHTML='<span class="tt-tag">'+(isEx?'EX':'OP')+'</span><span>'+amuletEscape(preset.n)+'</span>';
+  let rows=hasCompare?'<div class="tt-equipped">装着中　'+amuletEscape(curPreset.n)+'</div><div class="stat-line stat-key"><span>能力</span><span>装着中</span><span>候補</span><span>増減</span></div>':'';
+  for(const sd of STAT_DEFS){
+    const next=preset[sd.k]||0,prev=hasCompare?curPreset[sd.k]||0:0;
+    if(!next&&!prev)continue;
+    const diff=Math.round((next-prev)*100)/100;
+    rows+='<div class="stat-line" style="--stat:'+tooltipColors[sd.k]+'"><span class="stat-keyname">'+sd.label+'</span>'+
+      (hasCompare?statCell(sd,prev):'')+statCell(sd,next)+
+      (hasCompare?'<b class="delta '+(diff>0?'gain':diff<0?'loss':'')+'">'+(diff?statValue(sd,diff):'—')+'</b>':'')+'</div>';
   }
+  _ttStats.innerHTML=rows;
+  _ttBody.hidden=!(preset.cond||(hasCompare&&curPreset.cond));
+  _ttBody.innerHTML=_ttBody.hidden?'':(hasCompare?'<div><b>装着中</b>'+tooltipCondition(curPreset)+'</div>':'')+
+    '<div><b>'+(hasCompare?'候補':'条件効果')+'</b>'+tooltipCondition(preset)+'</div>';
   _ttEl.style.display='block';moveTT(e);
 }
 function moveTT(e){
-  if(!_ttEl||_ttEl.style.display==='none')return;
-  var w=parseInt(_ttEl.style.width)||TT_W_SINGLE,x=e.clientX+14,y=e.clientY+14;
-  if(x+w>window.innerWidth-8)x=e.clientX-w-10;
-  if(y+_ttEl.offsetHeight>window.innerHeight-8)y=e.clientY-_ttEl.offsetHeight-10;
-  _ttEl.style.left=x+'px';_ttEl.style.top=y+'px';
+  if(!_ttEl||_ttEl.style.display!=='block')return;
+  const w=_ttEl.offsetWidth,h=_ttEl.offsetHeight;
+  const panel=e.target.closest?.('.dd-panel')?.getBoundingClientRect();
+  const right=panel?panel.right+10:e.clientX+14,left=panel?panel.left-w-10:e.clientX-w-14;
+  const x=right+w<=innerWidth-8?right:left>=8?left:e.clientX+14+w<=innerWidth-8?e.clientX+14:e.clientX-w-14;
+  _ttEl.style.left=Math.max(8,Math.min(innerWidth-w-8,x))+'px';
+  _ttEl.style.top=Math.max(8,Math.min(innerHeight-h-8,e.clientY-24))+'px';
 }
 function hideTT(){if(!_ttEl)initTT();_ttEl.style.display='none';}
 document.addEventListener('mousemove',moveTT);
@@ -537,7 +529,8 @@ function openModal(pid){
   _modalPid=pid;
   var list=pid.indexOf('_ex')!==-1?EX_PRESETS:PRESETS;
   var isEx=pid.indexOf('_ex')!==-1;
-  document.getElementById('dd_modal_title').textContent=isEx?'EX能力を選択':'能力を選択';
+  document.querySelector('.dd-modal').classList.toggle('dd-ex',isEx);
+  document.getElementById('dd_modal_title').textContent=isEx?'EX能力を選択':'特殊能力を選択';
   var srch=document.getElementById('dd_modal_srch');srch.value='';
   var sortDiv=document.getElementById('dd_modal_sort');
   sortDiv.innerHTML='<button class="ss" data-key="s" onclick="sortModalDD(\'s\')" type="button">打撃</button>'
@@ -552,6 +545,7 @@ function openModal(pid){
   updateModalSortBtns();
   document.getElementById('dd_modal_list').innerHTML=renderItems(pid,list,'');
   document.getElementById('dd_modal_overlay').classList.add('open');
+  document.getElementById('dd_modal_list').scrollTop=0;
   setTimeout(function(){srch.focus();},100);
 }
 function closeModal(){
@@ -604,7 +598,11 @@ function togDD(pid){
     var rect=btn.getBoundingClientRect();
     var panelH=480,spaceBelow=window.innerHeight-rect.bottom,spaceAbove=rect.top;
     var goUp=spaceBelow<panelH&&spaceAbove>spaceBelow;
-    panel.style.left=rect.left+'px';panel.style.width=Math.max(rect.width,260)+'px';
+    var width=Math.min(Math.max(rect.width,316),window.innerWidth-16);
+    panel.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-width-8))+'px';
+    panel.style.width=width+'px';
+    panel.style.maxHeight=Math.min(panelH,Math.max(spaceBelow,spaceAbove)-8)+'px';
+    panel.querySelector('.dd-list').scrollTop=0;
     if(goUp){panel.style.top='';panel.style.bottom=(window.innerHeight-rect.top)+'px';}
     else{panel.style.bottom='';panel.style.top=rect.bottom+'px';}
     panel.classList.add('open');btn.classList.add('open');
@@ -690,9 +688,42 @@ function isDisabled(p,used,isEx){
   if(psfx){for(var bi=0;bi<used.suffixBases.length;bi++){var sb=used.suffixBases[bi];if(sb.endsWith(psfx)||sb.endsWith('・'+psfx))return true;}}
   return false;
 }
+// Keep the source index for selection, hover, and exclusion checks.
+function groupNormalOps(items){
+  const families=['ハルフィ','ギガス','ドレド','ソール','ドミナ','ドライエル'];
+  const groups=new Map(families.map(name=>[name,[]]));
+  const first=[],series=[];
+  let seriesSection=false;
+  for(const item of items){
+    const p=item.p;
+    if(p.cat)seriesSection=/ユーゼ系|ユディ系/.test(p.n);
+    if(seriesSection){series.push(item);continue;}
+    if(p.cat||p.subcat)continue;
+    if(p.n==='（なし）'){first.push(item);continue;}
+    const family=families.find(name=>p.n.includes(name))||'その他';
+    if(!groups.has(family))groups.set(family,[]);
+    groups.get(family).push(item);
+  }
+  for(const [name,entries] of groups){
+    if(!entries.length)continue;
+    first.push({p:{cat:true,n:name==='その他'?name:name+'系'}});
+    const byBase=new Map();
+    for(const item of entries){
+      const base=item.p.n.replace(/ (S|MN|LC)$/,'');
+      if(!byBase.has(base))byBase.set(base,[]);
+      byBase.get(base).push(item);
+    }
+    // The ordinary records already run newest first within each series.
+    const rank=item=>['',' S',' MN',' LC'].indexOf(item.p.n.match(/ (S|MN|LC)$/)?.[0]||'');
+    for(const variants of byBase.values())first.push(...variants.sort((a,b)=>rank(a)-rank(b)));
+  }
+  return first.concat(series);
+}
 function renderItems(pid,list,q){
   var sortKeys=getSortKeys(pid),lq=(q||'').toLowerCase(),gid=getGid(pid),isEx=pid.indexOf('_ex')!==-1,used=getUsedInGear(gid,pid);
+  var current=getN(pid);
   var items=list.map(function(p,i){return{p:p,i:i};});
+  if(!isEx&&!sortKeys.length)items=groupNormalOps(items);
   if(sortKeys.length){
     var normals=items.filter(function(x){return !x.p.cat&&!x.p.subcat;});
     normals.sort(function(a,b){
@@ -703,7 +734,7 @@ function renderItems(pid,list,q){
   var html='';
   items.forEach(function(x){
     var p=x.p,i=x.i;
-    if(p.cat){if(!q&&!sortKeys.length)html+='<div class="dd-item cat">'+p.n+'</div>';return;}
+    if(p.cat){if(!q&&!sortKeys.length)html+='<div class="dd-item cat op-family">'+p.n.replace(/─/g,'').trim()+'</div>';return;}
     if(p.subcat){if(!q&&!sortKeys.length)html+='<div class="dd-item subcat"><span style="background:'+(p.color||'#475569')+'"></span>'+p.n+'</div>';return;}
     if(q&&!p.n.toLowerCase().includes(lq))return;
     var disabled=isDisabled(p,used,isEx),sub='';
@@ -714,13 +745,17 @@ function renderItems(pid,list,q){
       sub='<div style="margin-top:2px">'+parts+'</div>';
     }
     var ttAttr=(!disabled&&p.n!=='（なし）')?' data-pidx="'+i+'" data-isex="'+isEx+'" data-pid="'+pid+'"':'';
-    html+='<div class="dd-item'+(p.n==='（なし）'?' none-item':disabled?' disabled':sub?' has-sub':'')+'"'+ttAttr+' onclick="selDD(\''+pid+'\','+i+')" style="'+(sub?'padding:4px 10px;white-space:normal':'')+'">'+p.n+sub+'</div>';
+    if(current===p.n&&p.n!=='（なし）')ttAttr+=' aria-current="true"';
+    var displayName=isEx?p.n:p.n.replace(/ (S|MN|LC)$/,' <span class="op-badge badge-$1">$1</span>');
+    html+='<div class="dd-item'+(p.n==='（なし）'?' none-item':disabled?' disabled':sub?' has-sub':'')+'"'+ttAttr+' onclick="selDD(\''+pid+'\','+i+')" style="'+(sub?'padding:4px 10px;white-space:normal':'')+'">'+displayName+sub+'</div>';
   });
   return html||'<div class="dd-item none-item">該当なし</div>';
 }
 function buildDD(pid,list){
   return '<div class="dd-wrap"><button class="dd-btn" id="'+pid+'_btn" onclick="togDD(\''+pid+'\')" type="button">（なし）</button>'
-    +'<div class="dd-panel" id="'+pid+'_panel"><div class="dd-search"><input id="'+pid+'_srch" placeholder="検索..." oninput="filtDD(\''+pid+'\')" autocomplete="off"></div>'
+    +'<div class="dd-panel'+(pid.includes('_ex')?' dd-ex':'')+'" id="'+pid+'_panel">'
+    +'<div class="dd-modal-header"><span class="dd-modal-title">'+(pid.includes('_ex')?'EX能力を選択':'特殊能力を選択')+'</span><button type="button" class="dd-modal-close" aria-label="閉じる" onclick="closeAll();hideTT()">✕</button></div>'
+    +'<div class="dd-search"><input id="'+pid+'_srch" placeholder="能力名で検索" aria-label="能力名で検索" oninput="filtDD(\''+pid+'\')" autocomplete="off"></div>'
     +buildSortBtns(pid)+'<div class="dd-list" id="'+pid+'_list">'+renderItems(pid,list,'')+'</div></div></div>';
 }
 function getN(pid){var b=document.getElementById(pid+'_btn');return b?b.textContent:'（なし）';}
@@ -799,7 +834,18 @@ function buildPanel(g){
     +'<select id="fixa_lv" onchange="calc()" style="width:80px;background:#0f1117;border:1px solid #f59e0b44;border-radius:8px;color:#f59e0b;font-size:13px;padding:6px 8px;outline:none">'+fixaLvOpts+'</select>'
     +'</div></div>':'';
   var selHtml=g.isWeapon
-    ?'<div class="sel-wrap"><label>武器選択</label><select onchange="onWpn(this)">'+buildWeaponOptions()+'</select></div>'+fixaSel
+    ?'<div class="sel-wrap"><label for="weapon_choice">武器選択</label><select id="weapon_choice" onchange="onWpn(this)">'+buildWeaponOptions()+'</select>'
+    +`<div id="weapon_info" aria-live="polite" aria-atomic="true" hidden>
+      <div class="weapon-sheet">
+        <div class="weapon-line">
+          <span class="weapon-sprite"></span>
+          <div class="weapon-identity"><strong></strong><span class="weapon-rank"></span></div>
+          <div class="weapon-stat">攻撃力（+100）<output id="weapon_attack" for="weapon_choice"></output></div>
+        </div>
+        <div class="weapon-skill">潜在能力 <b></b><strong></strong></div>
+        <ul class="weapon-effects"></ul>
+      </div>
+    </div></div>`+fixaSel
     :'<div class="sel-wrap armor-sel"><label>ユニット選択</label><select onchange="onAmr(this,\''+g.id+'\')">'+ARMORS.map(function(a,i){return'<option value="'+i+'">'+a.n+'</option>';}).join('')+'</select></div>';
   var copyBtns=g.isWeapon||g.isRing?'':GEAR.filter(function(og){return og.id!==g.id&&!og.isWeapon&&!og.isRing;}).map(function(og){
     return'<button onclick="copyAff(\''+g.id+'\',\''+og.id+'\')" style="padding:3px 8px;border-radius:6px;border:1px solid #1e2535;background:#0f1117;color:#64748b;font-size:11px;cursor:pointer">'+og.label+'</button>';
@@ -826,9 +872,14 @@ function initApp(){
     var btn=document.createElement('button');
     btn.className='tab-btn '+(g.isWeapon?'weapon':g.isRing?'ring':g.isAmulet?'amulet':'armor')+(i===0?' active':'');
     btn.textContent=g.label;
+    pixelTab(btn,g.id);
     btn.onclick=function(){
+      if(btn.classList.contains('active'))return;
+      var panel=document.getElementById('panel_'+g.id);
+      var moving=!document.body.classList.contains('still');
+      btn.classList.toggle('entered',moving);
       document.querySelectorAll('.tab-btn').forEach(function(b){b.classList.remove('active');});btn.classList.add('active');
-      document.querySelectorAll('.gear-panel').forEach(function(p){p.classList.remove('active');});document.getElementById('panel_'+g.id).classList.add('active');
+      switchGearPanel(panel,moving);
     };
     tabsEl.appendChild(btn);
     var div=document.createElement('div');div.innerHTML=buildPanel(g);while(div.firstChild)panelsEl.appendChild(div.firstChild);
@@ -872,6 +923,7 @@ function chkLim(){
 function gv(id){var el=document.getElementById(id);return el?parseFloat(el.value)||0:0;}
 function onWpn(sel){
   var w=WEAPONS[parseInt(sel.value)];
+  displayWeaponInfo(w);
   var el=document.getElementById('weapon_fl');if(el)el.value=w.fl||0;
   var lbl=document.getElementById('weapon_fl_label');if(lbl)lbl.textContent=w.fl?w.fl+'% 〜 100%':'—';
   calc();
@@ -1341,6 +1393,7 @@ function resetState(){
   ['ring_t1','ring_t2','ring_t1_lv','ring_t2_lv','weapon_type_sel'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='0';});
   var flEl=document.getElementById('weapon_fl');if(flEl)flEl.value=0;
   var lbl=document.getElementById('weapon_fl_label');if(lbl)lbl.textContent='—';
+  displayWeaponInfo(null);
   togSlState=false;togGearState=0;togSubSlState=false;
   GEAR_SORTS={};
   GEAR.filter(function(g){return !g.isRing;}).forEach(function(g){updDupe(g.id);if(g.isWeapon){chkLim();updExDupe();chkExSub();}});
