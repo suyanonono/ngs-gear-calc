@@ -120,7 +120,7 @@ html,body{overflow-x:hidden;max-width:100%;background:#0f1117;color:#e2e8f0;font
   .result-sub-grid{grid-template-columns:1fr!important}
   .crit-row{flex-direction:column;align-items:flex-start!important}
   .crit-row .crit-gear{padding-left:0!important;border-left:none!important;margin-top:4px}
-  .crit-row .crit-subsl{padding-left:0!important;border-left:none!important}
+  .crit-row .crit-subsl,.crit-row .crit-sl-addon{padding-left:0!important;border-left:none!important}
   .crit-row .crit-pct{margin-left:0!important;margin-top:4px}
   .sp-sub-note{display:none!important}
 }
@@ -239,6 +239,8 @@ html,body{overflow-x:hidden;max-width:100%;background:#0f1117;color:#e2e8f0;font
 <script src="amulet.js"></script>
 <script>
 var togSlState=false,togGearState=0,togSubSlState=false,togExCond=false,togRingCond=false,togLatentCond=false;
+var togSlAddonDown=false;
+var SL_ADDON_DOWN_CRIT_RATE=15; // SlアドオンLv20のダウン時クリティカル率（ポイント）
 var showSlotCompare=false;
 var _lastTot={s:1,r:1,t:1};
 var _exCondMul=1,_ringCondMul=1;
@@ -293,6 +295,8 @@ var EX_SUB=[
   {n:"—",hp:0,pp:0,dr:0,td:0},{n:"H",hp:25,pp:0,dr:0,td:0},{n:"P",hp:0,pp:3,dr:0,td:0},
   {n:"X",hp:15,pp:2,dr:0,td:0},{n:"D",hp:0,pp:0,dr:1,td:0},{n:"R",hp:0,pp:0,dr:0,td:5}
 ];
+// 基本クリティカル倍率 × FiアドオンLv20（クリティカル威力＋10%）
+var BASE_CRIT_MULTIPLIER=1.20*1.10;
 var FIXAS=[
   {n:"（なし）",rows:[]},
   {n:"フィクサ・アタック",rows:[{label:"威力+",vals:[8,9,9.5,9.75,10]}]},
@@ -422,6 +426,10 @@ function setTogLatentCond(el){togLatentCond=el.checked;calc();}
 function setTogSl(el){togSlState=el.checked;if(togSlState)togSubSlState=false;if(!togSlState)togGearState=0;calc();}
 function setTogGear(el){togGearState=parseInt(el.value)||0;calc();}
 function setTogSubSl(el){togSubSlState=el.checked;if(togSubSlState)togSlState=false;calc();}
+function setTogSlAddonDown(el){
+  togSlAddonDown=el.checked;
+  calc();
+}
 
 // ==================== スロット比較 ====================
 function togSlotCompare(){
@@ -512,9 +520,10 @@ function computeIndexFromState(st){
     var critRate=15+(wpn.critBonus||0);
     if(fixa.critBonus)critRate+=fixa.critBonus[fixaLv]||0;
     if(togSlState)critRate+=10;critRate+=togGearState*2;if(togSubSlState)critRate+=5;
+    if(st.tog_sl_addon_down)critRate+=SL_ADDON_DOWN_CRIT_RATE;
     critRate=Math.min(critRate,100)/100;
     var critPowBonus=fixa.n==='フィクサ・テルミナ'&&fixa.rows&&fixa.rows[0]?(fixa.rows[0].vals[fixaLv]||0)/100:0;
-    var critMul=1.2*(1+critPowBonus);
+    var critMul=BASE_CRIT_MULTIPLIER*(1+critPowBonus);
     var adjCoef=(1-critRate)*(flFin+1)/2+critRate*critMul;
     return Math.round(wpn.atk*totalPowMul*adjCoef);
   }catch(e){return null;}
@@ -998,13 +1007,14 @@ function calcDmgIndex(tot){
   if(togSlState)critRate+=10;
   critRate+=togGearState*2;
   if(togSubSlState)critRate+=5;
+  if(togSlAddonDown)critRate+=SL_ADDON_DOWN_CRIT_RATE;
   var cl=wpn.condLatent||null;
   var latentCondPowMul=1+((cl&&cl.pow)||0)/100;
   var latentCondCritDmgMul=1+((cl&&cl.critDmg)||0)/100;
   if(togLatentCond&&cl&&cl.critRate)critRate+=cl.critRate;
   critRate=Math.min(critRate,100)/100;
   var critPowBonus=fixa.n==='フィクサ・テルミナ'&&fixa.rows&&fixa.rows[0]?(fixa.rows[0].vals[fixaLv]||0)/100:0;
-  var critMul=1.2*(1+critPowBonus)*(togLatentCond?latentCondCritDmgMul:1);
+  var critMul=BASE_CRIT_MULTIPLIER*(1+critPowBonus)*(togLatentCond?latentCondCritDmgMul:1);
   var latentMul=1+(wpn.latentPow||0)/100;
   var fixaPow=0;
   if(fixa.rows&&fixa.rows.length){fixa.rows.forEach(function(row){
@@ -1108,13 +1118,16 @@ function buildDmgIndexHTML(tot){
     +'<label class="crit-subsl" style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;color:#94a3b8;user-select:none;padding-left:8px;border-left:1px solid #1e2535">'
     +'<input type="checkbox" onchange="setTogSubSl(this)" '+(togSubSlState?'checked':'')+' style="width:14px;height:14px;accent-color:#a78bfa;cursor:pointer">'
     +'サブSl <span style="color:#a78bfa;font-weight:600">+5%</span><span style="color:#334155;font-size:10px;margin-left:3px">常時3%+ボス2%</span></label>'
+    +'<label class="crit-sl-addon" style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;color:#94a3b8;user-select:none;padding-left:8px;border-left:1px solid #1e2535">'
+    +'<input type="checkbox" id="sl_addon_down" onchange="setTogSlAddonDown(this)" '+(togSlAddonDown?'checked':'')+' style="width:14px;height:14px;accent-color:#a78bfa;cursor:pointer">'
+    +'敵ダウン中（SlアドオンLv20） <span style="color:#a78bfa;font-weight:600">+'+SL_ADDON_DOWN_CRIT_RATE+'%</span></label>'
     +'<span class="crit-pct" style="margin-left:auto;font-size:11px;color:#64748b">クリ率 '+critPct+'%</span>'
     +'</div>'
     +'<div style="font-size:10px;font-weight:500;color:#475569;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px">補正期待係数内訳</div>'
     +'<div style="background:#151a25;border:1px solid #1e2535;border-radius:8px;padding:8px 12px">'
     +row('通常時（'+(100-critPct)+'%）','+'+(d.normalCoef*100).toFixed(2)+'%','#94a3b8','下限'+(d.flFin*100).toFixed(1)+'%〜100% 平均'+(((d.flFin+1)/2)*100).toFixed(1)+'%')
     +'<div style="display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;border-bottom:1px solid #1e2535">'
-    +'<span style="font-size:11px;color:#64748b">クリ率　('+critPct+'%)<br><span class="sp-sub-note" style="font-size:10px;color:#475569;font-weight:400">*デフォルト15%＝基本5%+Brアドオン10%想定</span><br>クリ倍率×'+d.critMul.toFixed(3)+'</span>'
+    +'<span style="font-size:11px;color:#64748b">クリ率　('+critPct+'%)<br><span class="sp-sub-note" style="font-size:10px;color:#475569;font-weight:400">*デフォルト15%＝基本5%+Brアドオン10%想定</span><br>クリ倍率×'+d.critMul.toFixed(3)+'<br><span style="font-size:11px;color:#94a3b8;font-weight:400">FiアドオンLv20（威力＋10%）込み</span></span>'
     +'<span style="font-size:12px;font-weight:600;color:#fbbf24"><span class="sp-sub-note" style="font-size:10px;color:#475569;margin-right:6px">確定100% ×'+d.critMul.toFixed(3)+'= '+(d.critMul*100).toFixed(1)+'%</span>'+'+'+(d.critCoef*100).toFixed(2)+'%</span>'
     +'</div>'
     +'<div style="display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;margin-top:2px">'
@@ -1345,6 +1358,7 @@ function updateFloatIndex(tot){
 // ==================== 保存/復元 ====================
 function collectState(){
   var st={bi:{},af:{},exs:{},ws:'0',wts:'0',rt1:'0',rt2:'0',rt1lv:'0',rt2lv:'0',fixa:'0',fixalv:'0',tog_sl:togSlState,tog_gear:togGearState,tog_subsl:togSubSlState,tog_ex_cond:togExCond,tog_ring_cond:togRingCond,tog_latent_cond:togLatentCond};
+  st.tog_sl_addon_down=togSlAddonDown;
   document.querySelectorAll('input[type="number"]').forEach(function(el){if(el.id)st.bi[el.id]=el.value;});
   GEAR.filter(function(g){return !g.isRing;}).forEach(function(g){
     for(var i=0;i<8;i++){var pid=g.id+'_af'+i;var b=document.getElementById(pid+'_btn');if(b)st.af[pid]=b.textContent;}
@@ -1367,6 +1381,7 @@ function applyState(st){
   togExCond=!!st.tog_ex_cond;
   togRingCond=!!st.tog_ring_cond;
   togLatentCond=!!st.tog_latent_cond;
+  togSlAddonDown=!!st.tog_sl_addon_down;
   var ws=document.querySelector('#panel_weapon .sel-wrap select');if(ws){ws.value=st.ws||'0';onWpn(ws);}
   var wts=document.getElementById('weapon_type_sel');if(wts)wts.value=st.wts||'0';
   ['armor1','armor2','armor3'].forEach(function(id){var s=document.querySelector('#panel_'+id+' .sel-wrap select');if(s){s.value=st[id+'s']||'0';onAmr(s,id);}});
@@ -1404,6 +1419,7 @@ function resetState(){
   displayWeaponInfo(null);
   ['armor1','armor2','armor3'].forEach(id=>displayArmorInfo(id,null));
   togSlState=false;togGearState=0;togSubSlState=false;
+  togSlAddonDown=false;
   GEAR_SORTS={};
   GEAR.filter(function(g){return !g.isRing;}).forEach(function(g){updDupe(g.id);if(g.isWeapon){chkLim();updExDupe();chkExSub();}});
   calc();
@@ -1497,7 +1513,7 @@ function autoOptimize(forAbandac,ownedSNames){
   ['s','r','t'].forEach(function(k){fix[k]*=fixedAmulet[k];});
 
   // OP選択に依存しない係数(クリ率・クリ倍率・その他の定数倍率)は現在の設定から取得
-  var d0=calcDmgIndex(_lastTot)||{critRate:0.15,critMul:1.2};
+  var d0=calcDmgIndex(_lastTot)||{critRate:0.15,critMul:BASE_CRIT_MULTIPLIER};
   var critRate=d0.critRate,critMul=d0.critMul;
 
   // sel: gears[i]ごとの選択済み候補配列
